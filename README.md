@@ -14,6 +14,7 @@ A Chrome extension (Manifest V3). The toolbar icon shows how many open tabs are 
 - Merged PR tabs are moved into a purple **Merged PRs** tab group in their window (pinned tabs stay where they are). A tab that navigates away from a merged PR is taken out of the group.
 - Clicking the icon closes every open PR tab whose PR is merged. Open and closed-but-unmerged PRs stay open.
 - PR tabs that were already open when you install or reload the extension are picked up too.
+- PR tabs that haven't loaded (restored after a restart, or discarded by Chrome) have no content script, so the background fetches the PR's small hovercard (`github.com/<owner>/<repo>/pull/<n>/hovercard`, ~4 KB) with your GitHub cookies and reads the state from it. Merged results are cached; others are rechecked after 5 minutes.
 
 ## Release
 1. Bump `version` in `manifest.json`
