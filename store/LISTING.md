@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Fill these in at https://chrome.google.com/webstore/devconsole after uploading `dist/merged-pr-tab-closer-1.0.0.zip`.
+Fill these in at https://chrome.google.com/webstore/devconsole after uploading `dist/merged-pr-tab-closer-1.1.0.zip`.
 
 ## Store listing tab
 
