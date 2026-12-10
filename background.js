@@ -4,17 +4,69 @@ const PR_TAB_PATTERN = "https://github.com/*/*/pull/*";
 const GROUP_TITLE = "Merged PRs";
 const GROUP_COLOR = "purple";
 
+// Tabs that haven't loaded (restored after a restart, or discarded by Chrome
+// to save memory) run no content script. For those, ask GitHub for the PR's
+// small hovercard (~4 KB) instead of the full page, with the user's own
+// GitHub session so private repos work too.
+const NOT_MERGED_TTL = 5 * 60 * 1000; // a merged PR stays merged; recheck others after this
+const fetchCache = new Map(); // "owner/repo/n" -> { merged, at } or { pending }
+
+function prKey(url) {
+  try {
+    const u = new URL(url);
+    const m = u.hostname === "github.com" && u.pathname.match(PR_PATH_RE);
+    return m ? `${m[1]}/${m[2]}/${m[3]}` : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchMerged(key) {
+  const hit = fetchCache.get(key);
+  if (hit) {
+    if (hit.pending) return hit.pending;
+    if (hit.merged || Date.now() - hit.at < NOT_MERGED_TTL) return hit.merged;
+  }
+  const pending = (async () => {
+    try {
+      const res = await fetch(`https://github.com/${key.replace(/\/(\d+)$/, "/pull/$1")}/hovercard`, {
+        credentials: "include",
+        headers: { "X-Requested-With": "XMLHttpRequest", Accept: "text/html" },
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const html = await res.text();
+      // Match the title only: completed issues reuse the State--merged class.
+      const merged = /title="Status: Merged"/.test(html);
+      fetchCache.set(key, { merged, at: Date.now() });
+      return merged;
+    } catch {
+      fetchCache.delete(key); // offline, signed out, rate limited: try again next refresh
+      return false;
+    }
+  })();
+  fetchCache.set(key, { pending });
+  return pending;
+}
+
+async function isTabMerged(tab) {
+  if (!tab.discarded && tab.status !== "unloaded") {
+    try {
+      const reply = await chrome.tabs.sendMessage(tab.id, { type: "check" });
+      return !!(reply && reply.merged);
+    } catch {
+      // A loading tab will report itself once its content script runs.
+      if (tab.status === "loading") return false;
+      // Otherwise it has no content script; fall through to the fetch.
+    }
+  }
+  const key = prKey(tab.url || tab.pendingUrl);
+  return key ? fetchMerged(key) : false;
+}
+
 // Ask every open PR tab whether its PR is merged.
 async function findMergedTabs() {
   const tabs = await chrome.tabs.query({ url: PR_TAB_PATTERN });
-  const checks = await Promise.all(tabs.map(async (tab) => {
-    try {
-      const reply = await chrome.tabs.sendMessage(tab.id, { type: "check" });
-      return reply && reply.merged ? tab : null;
-    } catch {
-      return null; // tab still loading, discarded, or has no content script
-    }
-  }));
+  const checks = await Promise.all(tabs.map(async (tab) => ((await isTabMerged(tab)) ? tab : null)));
   return checks.filter(Boolean);
 }
 
@@ -79,7 +131,7 @@ chrome.action.onClicked.addListener(() => {
 
 chrome.runtime.onMessage.addListener((msg) => { if (msg.type === "state") scheduleRefresh(); });
 chrome.tabs.onRemoved.addListener(scheduleRefresh);
-chrome.tabs.onUpdated.addListener((_id, info) => { if (info.url || info.status === "complete") scheduleRefresh(); });
+chrome.tabs.onUpdated.addListener((_id, info) => { if (info.url || info.status === "complete" || info.discarded !== undefined) scheduleRefresh(); });
 
 // Tabs that were open before the extension was installed or reloaded have no
 // content script yet, so add it to them.

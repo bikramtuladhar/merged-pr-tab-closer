@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Fill these in at https://chrome.google.com/webstore/devconsole after uploading `dist/merged-pr-tab-closer-1.0.0.zip`.
+Fill these in at https://chrome.google.com/webstore/devconsole after uploading `dist/merged-pr-tab-closer-1.1.0.zip`.
 
 ## Store listing tab
 
@@ -25,7 +25,8 @@ Click the icon to close every merged pull request tab. Open PRs, closed-but-unme
 Details
 • Works with the GitHub pull request page as you see it, including private repositories you can already access. No token or sign-in needed.
 • Pinned tabs are never grouped.
-• Nothing is collected or sent anywhere. The extension makes no network requests.
+• Tabs you haven't opened since restarting Chrome are detected too, without loading them.
+• Nothing is collected or sent anywhere. The only requests go to github.com, to check a pull request's status.
 
 Not affiliated with or endorsed by GitHub, Inc.
 ```
@@ -48,7 +49,7 @@ Finds open GitHub pull request tabs whose pull request has been merged, groups t
 **Permission justifications:**
 - **scripting:** ```Adds the extension's content script to GitHub pull request tabs that were already open when the extension was installed or updated, so their merged state can be detected without reloading them.```
 - **tabGroups:** ```Creates and names the "Merged PRs" tab group and moves merged pull request tabs into it.```
-- **Host permission (https://github.com/\*):** ```Reads the pull request page on github.com to see whether the pull request is merged, and finds which open tabs are GitHub pull requests. No other sites are accessed.```
+- **Host permission (https://github.com/\*):** ```Reads the pull request page on github.com to see whether the pull request is merged, and finds which open tabs are GitHub pull requests. For pull request tabs that haven't loaded yet, it requests that pull request's status card from github.com instead. No other sites are accessed.```
 - **Remote code:** No, I am not using remote code.
 
 **Data usage:** tick none of the data types. Then tick all three statements:
